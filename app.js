@@ -507,6 +507,38 @@ async function encodeSticker(ov, q, fps, outDur) {
   return await ffmpeg.readFile('out.webp');
 }
 
+// Añade el bloque EXIF que llevan los stickers de WhatsApp (datos del paquete),
+// para que WhatsApp lo reconozca como sticker y no como foto.
+function addStickerExif(webp) {
+  const src = new Uint8Array(webp);
+  const tag = (o) => String.fromCharCode(...src.slice(o, o + 4));
+  if (tag(0) !== 'RIFF' || tag(8) !== 'WEBP' || tag(12) !== 'VP8X') return src;
+  const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+  const json = new TextEncoder().encode(JSON.stringify({
+    'sticker-pack-id': id,
+    'sticker-pack-name': 'StickerBoom',
+    'sticker-pack-publisher': 'StickerBoom',
+    'emojis': ['😀'],
+  }));
+  // TIFF little-endian con 1 entrada: tag 0x5741, tipo UNDEFINED, datos JSON en offset 22
+  const exif = new Uint8Array(22 + json.length);
+  const dv = new DataView(exif.buffer);
+  exif.set([0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00, 0x01, 0x00, 0x41, 0x57, 0x07, 0x00]);
+  dv.setUint32(14, json.length, true);
+  dv.setUint32(18, 22, true);
+  exif.set(json, 22);
+  const pad = exif.length & 1;
+  const out = new Uint8Array(src.length + 8 + exif.length + pad);
+  out.set(src);
+  let o = src.length;
+  out.set([0x45, 0x58, 0x49, 0x46], o); // 'EXIF'
+  new DataView(out.buffer).setUint32(o + 4, exif.length, true);
+  out.set(exif, o + 8);
+  out[20] |= 0x08; // VP8X: bandera "tiene EXIF"
+  new DataView(out.buffer).setUint32(4, out.length - 8, true); // tamaño RIFF
+  return out;
+}
+
 async function encodeVideo(ov, outDur) {
   const args = [...inputArgs(ov),
     '-filter_complex', buildGraph({ fps: 30, ov, forVideo: true }),
@@ -550,10 +582,10 @@ async function makeSticker() {
       webp = await encodeSticker(ov, t.q, t.fps, outDur);
       used = t;
       if (cancelled) return;
-      if (webp.byteLength <= MAX_STICKER) break;
+      if (webp.byteLength + 512 <= MAX_STICKER) break; // +512: margen para el EXIF
     }
     results.sticker?.url && URL.revokeObjectURL(results.sticker.url);
-    const sBlob = new Blob([webp.buffer], { type: 'image/webp' });
+    const sBlob = new Blob([addStickerExif(webp)], { type: 'image/webp' });
     results.sticker = { blob: sBlob, url: URL.createObjectURL(sBlob), q: used.q, fps: used.fps };
 
     results.video?.url && URL.revokeObjectURL(results.video.url);
