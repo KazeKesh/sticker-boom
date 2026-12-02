@@ -11,8 +11,13 @@ const state = {
   start: 0, len: 3, speed: 1,
   mode: 'crop', cx: 0, cy: 0, zoom: 0, shape: 'square',
   text: '', textPos: 'bottom', textColor: '#ffffff', textSize: 64,
-  fps: 15, bg: '#ffffff', makeVideo: true,
+  fps: 15, bg: '#ffffff', makeVideo: true, emoji: '😂',
 };
+
+// Dentro de la app de Android existe window.StickerBoomApp
+const APP = window.StickerBoomApp || null;
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+if (!APP && IS_ANDROID) document.querySelector('#homeApp').classList.remove('hidden');
 
 const video = $('#video');
 const stage = $('#stage');
@@ -205,7 +210,7 @@ $('#zoom').addEventListener('input', (e) => { state.zoom = +e.target.value; upda
 $('#btnCenter').addEventListener('click', () => { state.cx = state.vw / 2; state.cy = state.vh / 2; updateCropBox(); });
 
 /* ======================= controles genéricos ======================= */
-$$('.seg, .swatches').forEach((g) => {
+$$('.seg, .swatches, .emojis').forEach((g) => {
   g.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     g.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
@@ -588,6 +593,7 @@ async function makeSticker() {
     const sBlob = new Blob([addStickerExif(webp)], { type: 'image/webp' });
     results.sticker = { blob: sBlob, url: URL.createObjectURL(sBlob), q: used.q, fps: used.fps };
 
+    results.tray = await makeTray();
     results.video?.url && URL.revokeObjectURL(results.video.url);
     results.video = null;
     if (state.makeVideo) {
@@ -610,7 +616,24 @@ async function makeSticker() {
 }
 
 /* ======================= resultado y compartir ======================= */
+function makeTray() { // icono 96x96 del paquete (lo pide WhatsApp)
+  const c = document.createElement('canvas'); c.width = c.height = 96;
+  drawFrame(c.getContext('2d'), 96);
+  return new Promise((res) => c.toBlob(res, 'image/png'));
+}
+function blobToB64(blob) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(',')[1]);
+    r.onerror = rej;
+    r.readAsDataURL(blob);
+  });
+}
 function showResult() {
+  $('#addWA').classList.toggle('hidden', !APP);
+  $('#addWA').disabled = false;
+  $('#addWAHint').classList.toggle('hidden', !APP);
+  $('#getApp').classList.toggle('hidden', !!APP || !IS_ANDROID);
   const s = results.sticker;
   $('#outSticker').src = s.url;
   const ok = s.blob.size <= MAX_STICKER;
@@ -630,7 +653,23 @@ function showResult() {
 $('#btnClose').addEventListener('click', () => { $('#outVideo').pause(); $('#result').classList.add('hidden'); });
 $('#result').addEventListener('click', (e) => { if (e.target.id === 'result') $('#btnClose').click(); });
 
+$('#addWA').addEventListener('click', async () => {
+  if (!APP || !results.sticker) return;
+  $('#addWA').disabled = true;
+  toast('Abriendo WhatsApp…');
+  try {
+    const [w, t] = await Promise.all([blobToB64(results.sticker.blob), results.tray ? blobToB64(results.tray) : '']);
+    APP.addToWhatsApp(w, t, state.emoji);
+  } catch (e) { $('#addWA').disabled = false; toast('Error: ' + e.message); }
+});
+window.__sbAppResult = (r) => {
+  $('#addWA').disabled = false;
+  if (r.ok) toast('¡Listo! Ya está en tus stickers de WhatsApp ✅', 4000);
+  else if (r.error === 'cancelled') toast('Guardado en tu paquete. Si WhatsApp no lo mostró, ábrelo y revisa el paquete “StickerBoom”.', 5000);
+  else toast('WhatsApp respondió: ' + r.error, 6000);
+};
 async function shareFile(blob, name, fallbackLink) {
+  if (APP) { APP.share(await blobToB64(blob), blob.type, name); return; }
   const file = new File([blob], name, { type: blob.type });
   if (navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file] }); return; }
@@ -639,6 +678,13 @@ async function shareFile(blob, name, fallbackLink) {
   toast('Tu navegador no permite compartir directo: se descargará el archivo');
   fallbackLink.click();
 }
+async function appSave(e, blob, name) {
+  if (!APP) return; // en el navegador el enlace descarga normal
+  e.preventDefault();
+  APP.save(await blobToB64(blob), blob.type, name);
+}
+$('#dlSticker').addEventListener('click', (e) => appSave(e, results.sticker.blob, `sticker-${Date.now()}.webp`));
+$('#dlVideo').addEventListener('click', (e) => appSave(e, results.video.blob, `sticker-sonido-${Date.now()}.mp4`));
 $('#shareSticker').addEventListener('click', () => shareFile(results.sticker.blob, 'sticker.webp', $('#dlSticker')));
 $('#shareVideo').addEventListener('click', () => shareFile(results.video.blob, 'sticker-sonido.mp4', $('#dlVideo')));
 

@@ -259,3 +259,25 @@ code { background: rgba(255,255,255,.08); padding: 1px 6px; border-radius: 6px; 
   .editor { max-width: 760px; }
   .preview { width: 96px; height: 96px; }
 }
+
+/* ---------- App Android / WhatsApp ---------- */
+.app-banner {
+  display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 14px;
+  border-radius: var(--radius); background: linear-gradient(135deg, rgba(139,92,255,.22), rgba(32,227,162,.18));
+  border: 1px solid rgba(32,227,162,.35); color: var(--text); text-decoration: none; line-height: 1.35;
+}
+.app-banner small { color: var(--muted); }
+.app-ico { font-size: 28px; }
+.app-dl { margin-left: auto; flex: none; background: var(--accent2); color: #062; font-weight: 800; padding: 8px 12px; border-radius: 999px; font-size: 13px; }
+.sheet .app-banner { margin: 0 0 12px; }
+.wa-btn {
+  width: 100%; border: 0; border-radius: 999px; padding: 16px; margin-bottom: 8px;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: #25d366; color: #fff; font-weight: 800; font-size: 17px; box-shadow: 0 8px 24px rgba(37,211,102,.35);
+}
+.wa-btn:active { transform: scale(.98); }
+.wa-btn:disabled { opacity: .6; }
+.center { text-align: center; margin: 0 0 14px; }
+.emojis { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+.emojis button { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: transparent; font-size: 20px; }
+.emojis button.on { background: rgba(139,92,255,.35); border-color: var(--accent); }

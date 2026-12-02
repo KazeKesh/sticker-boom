@@ -37,6 +37,11 @@
       <li><b>Añade texto</b>, forma y velocidad.</li>
       <li><b>Crea</b> tu sticker animado <code>.webp</code> + un clip <code>.mp4</code> con sonido.</li>
     </ol>
+    <a id="homeApp" class="app-banner hidden" href="https://github.com/KazeKesh/sticker-boom/releases/latest/download/StickerBoom.apk">
+      <span class="app-ico">📲</span>
+      <span><b>App para Android</b><br><small>Añade tus stickers directo a WhatsApp con un toque</small></span>
+      <span class="app-dl">Descargar</span>
+    </a>
     <p class="fineprint">Todo se procesa en tu teléfono. Tus videos no se suben a ningún servidor.</p>
   </main>
 
@@ -188,6 +193,19 @@
           </div>
         </div>
         <div class="row">
+          <span class="label">Emoji</span>
+          <div class="emojis" data-key="emoji">
+            <button data-v="😂" class="on" type="button">😂</button>
+            <button data-v="😍" type="button">😍</button>
+            <button data-v="😎" type="button">😎</button>
+            <button data-v="😡" type="button">😡</button>
+            <button data-v="😭" type="button">😭</button>
+            <button data-v="👍" type="button">👍</button>
+            <button data-v="🔥" type="button">🔥</button>
+            <button data-v="❤️" type="button">❤️</button>
+          </div>
+        </div>
+        <div class="row">
           <label class="check"><input id="makeVideo" type="checkbox" checked /> Crear también clip <b>con sonido</b> (.mp4)</label>
         </div>
         <div class="row">
@@ -228,6 +246,18 @@
       <div class="grabber"></div>
       <h2>¡Listo! 🎉</h2>
 
+      <button id="addWA" class="wa-btn hidden" type="button">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5 13.6c-.2.6-1.2 1.2-1.7 1.2-.4.1-1 .1-1.6-.1a14 14 0 0 1-5.9-5.2c-.6-.9-1-1.9-1-2.9 0-1 .5-1.5.8-1.8.2-.2.5-.3.6-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.1 1 2.1 1.3 2.4 1.5.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l1.8.9c.3.1.5.2.5.3.1.2.1.7-.1 1.2z"/></svg>
+        Añadir a WhatsApp
+      </button>
+      <p id="addWAHint" class="sub center hidden">Se guarda en tu paquete “StickerBoom”. WhatsApp pide mínimo 3 stickers por paquete: mientras tengas menos, tu sticker aparecerá repetido.</p>
+
+      <a id="getApp" class="app-banner hidden" href="https://github.com/KazeKesh/sticker-boom/releases/latest/download/StickerBoom.apk">
+        <span class="app-ico">📲</span>
+        <span><b>¿Te llega como imagen?</b><br><small>Desde el navegador WhatsApp no deja añadir stickers. Instala la app StickerBoom para Android y agrégalos con un toque.</small></span>
+        <span class="app-dl">Descargar app</span>
+      </a>
+
       <div class="out-card">
         <div class="out-media checker"><img id="outSticker" alt="Sticker generado" /></div>
         <div class="out-info">
@@ -255,7 +285,8 @@
       <details class="help">
         <summary>¿Cómo lo agrego a WhatsApp?</summary>
         <ul>
-          <li><b>Sticker:</b> toca <i>Compartir</i> → WhatsApp → elige el chat. Al recibirlo, mantenlo presionado y toca <i>Añadir a favoritos</i> para tenerlo siempre a mano.</li>
+          <li><b>Con la app de Android:</b> toca <i>Añadir a WhatsApp</i> y confirma. Aparecerá en tus stickers, en el paquete “StickerBoom”.</li>
+          <li><b>Instalar la app:</b> descarga <i>StickerBoom.apk</i>, ábrelo y, si el teléfono lo pide, permite “instalar apps desconocidas” para tu navegador.</li>
           <li><b>Sonido:</b> WhatsApp no permite audio dentro de los stickers. Por eso también se genera un <b>clip cuadrado con sonido</b>: envíalo como video y se ve igual que tu sticker, pero suena.</li>
           <li>En iPhone, si “Compartir” no muestra WhatsApp, usa <i>Descargar</i> y envíalo desde Archivos.</li>
         </ul>
