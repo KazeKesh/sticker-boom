@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#0f0d1a" />
+  <meta name="description" content="Crea stickers animados para WhatsApp desde tus videos: recorta, elige el tiempo, añade texto y exporta también un clip con sonido." />
+  <title>StickerBoom · Stickers animados con sonido</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icon.svg" alt="" width="30" height="30" />
+      <span>Sticker<b>Boom</b></span>
+    </div>
+    <button id="btnNew" class="ghost small hidden" type="button">Nuevo video</button>
+  </header>
+
+  <!-- ===== Pantalla inicial ===== -->
+  <main id="home" class="home">
+    <label class="drop" id="drop">
+      <input id="fileInput" type="file" accept="video/*" hidden />
+      <div class="drop-icon">
+        <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><path fill="currentColor" d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4Z"/></svg>
+      </div>
+      <strong>Elige un video</strong>
+      <span>Toca para abrir tu galería o grabar uno</span>
+    </label>
+
+    <ol class="howto">
+      <li><b>Encuadra</b> arrastrando y pellizcando el recuadro.</li>
+      <li><b>Elige el tiempo</b> moviendo la selección en la línea de tiempo (máx. 10 s).</li>
+      <li><b>Añade texto</b>, forma y velocidad.</li>
+      <li><b>Crea</b> tu sticker animado <code>.webp</code> + un clip <code>.mp4</code> con sonido.</li>
+    </ol>
+    <p class="fineprint">Todo se procesa en tu teléfono. Tus videos no se suben a ningún servidor.</p>
+  </main>
+
+  <!-- ===== Editor ===== -->
+  <main id="editor" class="editor hidden">
+    <section class="stage-wrap" id="stageWrap">
+      <div class="stage" id="stage">
+        <video id="video" playsinline muted preload="auto"></video>
+        <div class="shade" id="shade"></div>
+        <div class="cropbox" id="cropbox">
+          <i class="grid"></i>
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        </div>
+      </div>
+    </section>
+
+    <section class="transport">
+      <button id="btnPlay" class="icon-btn" type="button" aria-label="Reproducir">
+        <svg class="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+        <svg class="i-pause" viewBox="0 0 24 24"><path fill="currentColor" d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+      </button>
+      <button id="btnMute" class="icon-btn" type="button" aria-label="Sonido">
+        <svg class="i-muted" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3zm13.6 3 2.7-2.7-1.4-1.4-2.7 2.7-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4z"/></svg>
+        <svg class="i-sound" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>
+      </button>
+      <div class="times">
+        <span id="tCur">0:00.0</span>
+        <span class="sep">·</span>
+        <span>Clip <b id="tLen">3.0 s</b></span>
+      </div>
+      <canvas id="preview" class="preview checker" width="160" height="160" title="Vista previa del sticker"></canvas>
+    </section>
+
+    <section class="timeline" id="timeline">
+      <canvas id="thumbs" class="thumbs"></canvas>
+      <div class="dim dim-l" id="dimL"></div>
+      <div class="dim dim-r" id="dimR"></div>
+      <div class="sel" id="sel">
+        <span class="handle hl" id="hl"><i></i></span>
+        <span class="handle hr" id="hr"><i></i></span>
+      </div>
+      <div class="playhead" id="playhead"></div>
+    </section>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="frame" type="button">Encuadre</button>
+      <button class="tab" data-tab="time" type="button">Tiempo</button>
+      <button class="tab" data-tab="text" type="button">Texto</button>
+      <button class="tab" data-tab="out" type="button">Salida</button>
+    </nav>
+
+    <section class="panels">
+      <!-- Encuadre -->
+      <div class="panel active" data-panel="frame">
+        <div class="row">
+          <span class="label">Modo</span>
+          <div class="seg" data-key="mode">
+            <button data-v="crop" class="on" type="button">Recortar</button>
+            <button data-v="fit" type="button">Completo</button>
+          </div>
+        </div>
+        <div class="row" id="rowZoom">
+          <span class="label">Zoom</span>
+          <input id="zoom" type="range" min="0" max="1" step="0.01" value="0" />
+        </div>
+        <div class="row" id="rowShape">
+          <span class="label">Forma</span>
+          <div class="seg" data-key="shape">
+            <button data-v="square" class="on" type="button">Cuadrado</button>
+            <button data-v="rounded" type="button">Redondo</button>
+            <button data-v="circle" type="button">Círculo</button>
+          </div>
+        </div>
+        <div class="row">
+          <span class="label"></span>
+          <button id="btnCenter" class="ghost small" type="button">Centrar encuadre</button>
+        </div>
+      </div>
+
+      <!-- Tiempo -->
+      <div class="panel" data-panel="time">
+        <div class="row">
+          <span class="label">Inicio</span>
+          <div class="stepper">
+            <button type="button" data-step="start" data-d="-0.1">−</button>
+            <output id="oStart">0.0 s</output>
+            <button type="button" data-step="start" data-d="0.1">+</button>
+          </div>
+          <button id="btnSetStart" class="ghost small" type="button">Aquí</button>
+        </div>
+        <div class="row">
+          <span class="label">Duración</span>
+          <div class="stepper">
+            <button type="button" data-step="len" data-d="-0.1">−</button>
+            <output id="oLen">3.0 s</output>
+            <button type="button" data-step="len" data-d="0.1">+</button>
+          </div>
+          <button id="btnSetEnd" class="ghost small" type="button">Fin aquí</button>
+        </div>
+        <div class="row">
+          <span class="label">Velocidad</span>
+          <div class="seg" data-key="speed">
+            <button data-v="0.5" type="button">0.5×</button>
+            <button data-v="1" class="on" type="button">1×</button>
+            <button data-v="1.5" type="button">1.5×</button>
+            <button data-v="2" type="button">2×</button>
+          </div>
+        </div>
+        <p class="hint">WhatsApp acepta stickers animados de hasta <b>10 s</b>. Resultado final: <b id="oFinal">3.0 s</b></p>
+      </div>
+
+      <!-- Texto -->
+      <div class="panel" data-panel="text">
+        <div class="row">
+          <input id="txt" class="textin" type="text" maxlength="60" placeholder="Escribe un texto (opcional)" autocomplete="off" />
+        </div>
+        <div class="row">
+          <span class="label">Posición</span>
+          <div class="seg" data-key="textPos">
+            <button data-v="top" type="button">Arriba</button>
+            <button data-v="bottom" class="on" type="button">Abajo</button>
+          </div>
+        </div>
+        <div class="row">
+          <span class="label">Tamaño</span>
+          <input id="txtSize" type="range" min="32" max="120" step="2" value="64" />
+        </div>
+        <div class="row">
+          <span class="label">Color</span>
+          <div class="swatches" data-key="textColor">
+            <button data-v="#ffffff" class="on" style="--c:#ffffff" type="button" aria-label="Blanco"></button>
+            <button data-v="#ffe14d" style="--c:#ffe14d" type="button" aria-label="Amarillo"></button>
+            <button data-v="#ff4d6d" style="--c:#ff4d6d" type="button" aria-label="Rojo"></button>
+            <button data-v="#4dd8ff" style="--c:#4dd8ff" type="button" aria-label="Celeste"></button>
+            <button data-v="#7dff8a" style="--c:#7dff8a" type="button" aria-label="Verde"></button>
+            <button data-v="#111111" style="--c:#111111" type="button" aria-label="Negro"></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Salida -->
+      <div class="panel" data-panel="out">
+        <div class="row">
+          <span class="label">Fluidez</span>
+          <div class="seg" data-key="fps">
+            <button data-v="10" type="button">10 fps</button>
+            <button data-v="15" class="on" type="button">15 fps</button>
+            <button data-v="20" type="button">20 fps</button>
+          </div>
+        </div>
+        <div class="row">
+          <label class="check"><input id="makeVideo" type="checkbox" checked /> Crear también clip <b>con sonido</b> (.mp4)</label>
+        </div>
+        <div class="row">
+          <span class="label">Fondo clip</span>
+          <div class="swatches" data-key="bg">
+            <button data-v="#ffffff" class="on" style="--c:#ffffff" type="button" aria-label="Blanco"></button>
+            <button data-v="#000000" style="--c:#000000" type="button" aria-label="Negro"></button>
+            <button data-v="#0b141a" style="--c:#0b141a" type="button" aria-label="Oscuro"></button>
+            <button data-v="#ffd6e7" style="--c:#ffd6e7" type="button" aria-label="Rosa"></button>
+          </div>
+        </div>
+        <p class="hint">El sticker se ajusta automáticamente para pesar menos de <b>500 KB</b> (límite de WhatsApp). Más fps = más fluido pero menos calidad.</p>
+      </div>
+    </section>
+
+    <div class="cta-bar">
+      <button id="btnMake" class="primary" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="m12 2 2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>
+        Crear sticker
+      </button>
+    </div>
+  </main>
+
+  <!-- ===== Progreso ===== -->
+  <div id="busy" class="overlay hidden" role="dialog" aria-modal="true">
+    <div class="busy-card">
+      <div class="spinner"></div>
+      <p id="busyTitle">Preparando…</p>
+      <div class="bar"><i id="busyBar"></i></div>
+      <p id="busySub" class="sub"></p>
+      <button id="btnCancel" class="ghost small" type="button">Cancelar</button>
+    </div>
+  </div>
+
+  <!-- ===== Resultado ===== -->
+  <div id="result" class="sheet-wrap hidden" role="dialog" aria-modal="true">
+    <div class="sheet">
+      <div class="grabber"></div>
+      <h2>¡Listo! 🎉</h2>
+
+      <div class="out-card">
+        <div class="out-media checker"><img id="outSticker" alt="Sticker generado" /></div>
+        <div class="out-info">
+          <h3>Sticker animado</h3>
+          <p id="outStickerInfo" class="sub"></p>
+          <div class="btns">
+            <button id="shareSticker" class="primary small" type="button">Compartir</button>
+            <a id="dlSticker" class="ghost small btn" download="sticker.webp">Descargar</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="out-card" id="videoCard">
+        <div class="out-media"><video id="outVideo" playsinline controls loop></video></div>
+        <div class="out-info">
+          <h3>Clip con sonido 🔊</h3>
+          <p id="outVideoInfo" class="sub"></p>
+          <div class="btns">
+            <button id="shareVideo" class="primary small" type="button">Compartir</button>
+            <a id="dlVideo" class="ghost small btn" download="sticker-sonido.mp4">Descargar</a>
+          </div>
+        </div>
+      </div>
+
+      <details class="help">
+        <summary>¿Cómo lo agrego a WhatsApp?</summary>
+        <ul>
+          <li><b>Sticker:</b> toca <i>Compartir</i> → WhatsApp → elige el chat. Al recibirlo, mantenlo presionado y toca <i>Añadir a favoritos</i> para tenerlo siempre a mano.</li>
+          <li><b>Sonido:</b> WhatsApp no permite audio dentro de los stickers. Por eso también se genera un <b>clip cuadrado con sonido</b>: envíalo como video y se ve igual que tu sticker, pero suena.</li>
+          <li>En iPhone, si “Compartir” no muestra WhatsApp, usa <i>Descargar</i> y envíalo desde Archivos.</li>
+        </ul>
+      </details>
+
+      <button id="btnClose" class="ghost wide" type="button">Seguir editando</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
