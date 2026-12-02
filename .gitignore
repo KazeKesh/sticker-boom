@@ -1,3 +1,7 @@
 node_modules/
 .claude/
 test.mp4
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
