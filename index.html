@@ -86,6 +86,11 @@
       <div class="playhead" id="playhead"></div>
     </section>
 
+    <div class="kind" data-key="kind">
+      <button data-v="sticker" class="on" type="button"><span>🖼️</span> Sticker animado<small>Se añade a tus stickers</small></button>
+      <button data-v="sound" type="button"><span>🔊</span> Sticker con sonido<small>Video de 5 s para WhatsApp</small></button>
+    </div>
+
     <nav class="tabs" role="tablist">
       <button class="tab active" data-tab="frame" type="button">Encuadre</button>
       <button class="tab" data-tab="time" type="button">Tiempo</button>
@@ -150,7 +155,7 @@
             <button data-v="2" type="button">2×</button>
           </div>
         </div>
-        <p class="hint">WhatsApp acepta stickers animados de hasta <b>10 s</b>. Resultado final: <b id="oFinal">3.0 s</b></p>
+        <p class="hint"><span id="hintMax">WhatsApp acepta stickers animados de hasta <b>10 s</b>.</span> Resultado final: <b id="oFinal">3.0 s</b></p>
       </div>
 
       <!-- Texto -->
@@ -205,7 +210,7 @@
             <button data-v="❤️" type="button">❤️</button>
           </div>
         </div>
-        <div class="row">
+        <div class="row" id="rowMakeVideo">
           <label class="check"><input id="makeVideo" type="checkbox" checked /> Crear también clip <b>con sonido</b> (.mp4)</label>
         </div>
         <div class="row">
@@ -224,7 +229,7 @@
     <div class="cta-bar">
       <button id="btnMake" class="primary" type="button">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="m12 2 2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>
-        Crear sticker
+        <span id="btnMakeLabel">Crear sticker</span>
       </button>
     </div>
   </main>
@@ -258,7 +263,21 @@
         <span class="app-dl">Descargar app</span>
       </a>
 
-      <div class="out-card">
+      <div id="soundSteps" class="sound-steps hidden">
+        <button id="saveSound" class="wa-btn" type="button">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg>
+          Guardar video en la galería
+        </button>
+        <ol>
+          <li>Toca <b>Guardar video en la galería</b> (arriba).</li>
+          <li>Abre <b>WhatsApp</b>, entra a un chat y toca el ícono de <b>stickers</b> 😊.</li>
+          <li>Toca <b>Crear</b> (o <b>+</b>) y elige este video de tu galería.</li>
+          <li>Activa el <b>botón de sonido</b> 🔊 del editor y guarda o envía el sticker.</li>
+        </ol>
+        <p class="sub">WhatsApp conserva hasta 5 s del audio del video. Esta función se está activando poco a poco: si aún no ves el botón de sonido, actualiza WhatsApp desde la Play Store. Los nombres de los botones pueden variar según tu versión.</p>
+      </div>
+
+      <div class="out-card" id="stickerCard">
         <div class="out-media checker"><img id="outSticker" alt="Sticker generado" /></div>
         <div class="out-info">
           <h3>Sticker animado</h3>
@@ -273,7 +292,7 @@
       <div class="out-card" id="videoCard">
         <div class="out-media"><video id="outVideo" playsinline controls loop></video></div>
         <div class="out-info">
-          <h3>Clip con sonido 🔊</h3>
+          <h3 id="videoTitle">Clip con sonido 🔊</h3>
           <p id="outVideoInfo" class="sub"></p>
           <div class="btns">
             <button id="shareVideo" class="primary small" type="button">Compartir</button>
@@ -287,7 +306,7 @@
         <ul>
           <li><b>Con la app de Android:</b> toca <i>Añadir a WhatsApp</i> y confirma. Aparecerá en tus stickers, en el paquete “StickerBoom”.</li>
           <li><b>Instalar la app:</b> descarga <i>StickerBoom.apk</i>, ábrelo y, si el teléfono lo pide, permite “instalar apps desconocidas” para tu navegador.</li>
-          <li><b>Sonido:</b> WhatsApp no permite audio dentro de los stickers. Por eso también se genera un <b>clip cuadrado con sonido</b>: envíalo como video y se ve igual que tu sticker, pero suena.</li>
+          <li><b>Sticker con sonido:</b> WhatsApp solo permite crearlos desde su propio editor. Elige el modo <i>Sticker con sonido</i>: StickerBoom te prepara el video recortado (5 s) y luego lo conviertes en sticker dentro de WhatsApp.</li>
           <li>En iPhone, si “Compartir” no muestra WhatsApp, usa <i>Descargar</i> y envíalo desde Archivos.</li>
         </ul>
       </details>

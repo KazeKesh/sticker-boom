@@ -5,13 +5,14 @@ const $$ = (s) => [...document.querySelectorAll(s)];
 const OUT = 512;                 // WhatsApp: 512x512
 const MAX_STICKER = 500 * 1024;  // WhatsApp: < 500 KB para animados
 const MAX_OUT_SEC = 10;          // WhatsApp: hasta 10 s
+const MAX_SOUND_SEC = 5;         // WhatsApp conserva hasta 5 s de audio en stickers de video
 
 const state = {
   file: null, url: null, vw: 0, vh: 0, dur: 0,
   start: 0, len: 3, speed: 1,
   mode: 'crop', cx: 0, cy: 0, zoom: 0, shape: 'square',
   text: '', textPos: 'bottom', textColor: '#ffffff', textSize: 64,
-  fps: 15, bg: '#ffffff', makeVideo: true, emoji: '😂',
+  fps: 15, bg: '#ffffff', makeVideo: true, emoji: '😂', kind: 'sticker',
 };
 
 // Dentro de la app de Android existe window.StickerBoomApp
@@ -210,7 +211,7 @@ $('#zoom').addEventListener('input', (e) => { state.zoom = +e.target.value; upda
 $('#btnCenter').addEventListener('click', () => { state.cx = state.vw / 2; state.cy = state.vh / 2; updateCropBox(); });
 
 /* ======================= controles genéricos ======================= */
-$$('.seg, .swatches, .emojis').forEach((g) => {
+$$('.seg, .swatches, .emojis, .kind').forEach((g) => {
   g.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     g.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
@@ -221,6 +222,17 @@ $$('.seg, .swatches, .emojis').forEach((g) => {
   });
 });
 function onSetting(key) {
+  if (key === 'kind') {
+    const snd = state.kind === 'sound';
+    $('#btnMakeLabel').textContent = snd ? 'Crear video con sonido' : 'Crear sticker';
+    $('#hintMax').innerHTML = snd
+      ? 'Para stickers con sonido WhatsApp conserva hasta <b>5 s</b> de audio.'
+      : 'WhatsApp acepta stickers animados de hasta <b>10 s</b>.';
+    $('#rowMakeVideo').classList.toggle('hidden', snd);
+    if (snd && video.muted) $('#btnMute').click();
+    setLen(state.len);
+    toast(snd ? 'Modo sonido: clip de hasta 5 s 🔊' : 'Modo sticker animado');
+  }
   if (key === 'mode') {
     const fit = state.mode === 'fit';
     $('#rowZoom').classList.toggle('hidden', fit);
@@ -257,7 +269,7 @@ video.addEventListener('play', () => setPlaying(true));
 
 /* ======================= línea de tiempo ======================= */
 const tl = $('#timeline');
-const maxLen = () => Math.min(state.dur, MAX_OUT_SEC * state.speed);
+const maxLen = () => Math.min(state.dur, (state.kind === 'sound' ? MAX_SOUND_SEC : MAX_OUT_SEC) * state.speed);
 function setLen(l) {
   state.len = clamp(l, Math.min(0.3, state.dur), maxLen());
   state.start = clamp(state.start, 0, Math.max(0, state.dur - state.len));
@@ -573,6 +585,22 @@ async function makeSticker() {
     if (ov.mask) await ffmpeg.writeFile('mask.png', ov.mask);
     if (ov.text) await ffmpeg.writeFile('text.png', ov.text);
 
+    results.video?.url && URL.revokeObjectURL(results.video.url);
+    results.video = null;
+    if (state.kind === 'sound') {
+      busy.set('Creando video con sonido…', 0.1, hasAudio ? 'Video 512×512 + audio' : '⚠️ Tu video no tiene audio');
+      progressCb = (sec) => busy.set(null, 0.1 + 0.9 * clamp(sec / outDur, 0, 1), null);
+      const mp4 = await encodeVideo(ov, outDur);
+      if (cancelled) return;
+      const vBlob = new Blob([mp4.buffer], { type: 'video/mp4' });
+      results.video = { blob: vBlob, url: URL.createObjectURL(vBlob) };
+      progressCb = null;
+      busy.hide();
+      showResult();
+      if (!hasAudio) toast('Tu video original no tiene sonido', 4000);
+      return;
+    }
+
     // Sticker: baja calidad / fps hasta que pese < 500 KB
     const tries = [];
     for (const q of [80, 65, 50, 38, 28]) tries.push({ q, fps: state.fps });
@@ -594,8 +622,6 @@ async function makeSticker() {
     results.sticker = { blob: sBlob, url: URL.createObjectURL(sBlob), q: used.q, fps: used.fps };
 
     results.tray = await makeTray();
-    results.video?.url && URL.revokeObjectURL(results.video.url);
-    results.video = null;
     if (state.makeVideo) {
       busy.set('Creando clip con sonido…', null, hasAudio ? 'Video 512×512 + audio' : 'Tu video no tiene audio');
       progressCb = (sec) => busy.set(null, 0.5 + 0.5 * clamp(sec / outDur, 0, 1), null);
@@ -630,10 +656,19 @@ function blobToB64(blob) {
   });
 }
 function showResult() {
-  $('#addWA').classList.toggle('hidden', !APP);
+  const snd = state.kind === 'sound';
+  $('#addWA').classList.toggle('hidden', !APP || snd);
   $('#addWA').disabled = false;
-  $('#addWAHint').classList.toggle('hidden', !APP);
-  $('#getApp').classList.toggle('hidden', !!APP || !IS_ANDROID);
+  $('#addWAHint').classList.toggle('hidden', !APP || snd);
+  $('#getApp').classList.toggle('hidden', !!APP || !IS_ANDROID || snd);
+  $('#soundSteps').classList.toggle('hidden', !snd);
+  $('#stickerCard').classList.toggle('hidden', snd);
+  $('#videoTitle').textContent = snd ? 'Video para tu sticker 🔊' : 'Clip con sonido 🔊';
+  if (!snd) showStickerResult();
+  showVideoResult();
+  $('#result').classList.remove('hidden');
+}
+function showStickerResult() {
   const s = results.sticker;
   $('#outSticker').src = s.url;
   const ok = s.blob.size <= MAX_STICKER;
@@ -641,6 +676,8 @@ function showResult() {
     (ok ? ' ✅' : '<br>⚠️ Pesa más de 500 KB: acorta el clip o baja los fps.');
   $('#dlSticker').href = s.url;
   $('#dlSticker').download = `sticker-${Date.now()}.webp`;
+}
+function showVideoResult() {
   $('#videoCard').classList.toggle('hidden', !results.video);
   if (results.video) {
     $('#outVideo').src = results.video.url;
@@ -648,8 +685,14 @@ function showResult() {
     $('#dlVideo').href = results.video.url;
     $('#dlVideo').download = `sticker-sonido-${Date.now()}.mp4`;
   }
-  $('#result').classList.remove('hidden');
 }
+$('#saveSound').addEventListener('click', async () => {
+  if (!results.video) return;
+  const name = `sticker-sonido-${Date.now()}.mp4`;
+  if (APP) { APP.save(await blobToB64(results.video.blob), 'video/mp4', name); return; }
+  const a = $('#dlVideo'); a.download = name; a.click();
+  toast('Video descargado. Ahora ábrelo desde WhatsApp → stickers → Crear', 4500);
+});
 $('#btnClose').addEventListener('click', () => { $('#outVideo').pause(); $('#result').classList.add('hidden'); });
 $('#result').addEventListener('click', (e) => { if (e.target.id === 'result') $('#btnClose').click(); });
 
